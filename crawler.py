@@ -3,13 +3,14 @@ from playwright.async_api import async_playwright
 import os
 import json
 import random
+import csv 
 
 
-people = [
-    ("Vikas", "Techcanopy"),
-    ("Vinay", "Techcanopy"),
-]
-
+people = []
+with open("people.csv", newline='', encoding='utf-8') as csvfile:
+    reader = csv.DictReader(csvfile)
+    for row in reader:
+        people.append((row["Full Name"], row["Company Name"]))
 
 async def get_text_if_exists(locator):
     if await locator.count() > 0:
@@ -98,6 +99,19 @@ async def main():
                     location_span = row.locator('div[aria-colindex="9"] span.zp_FEm_X')
                     location = await get_text_if_exists(location_span)
 
+                    email_container = row.locator('div[aria-colindex="4"]')
+                    email=""
+
+                    if await email_container.locator('span[class*="zp_xvo3G"]').is_visible(timeout=1000):
+                        email = await email_container.locator('span[class*="zp_xvo3G"]').inner_text()
+
+                    elif await email_container.locator('button:has(span.zp_gKxYk:has-text("Access email"))').is_visible(timeout=2000):
+                        button = email_container.locator('button:has(span.zp_gKxYk:has-text("Access email"))')
+                        await button.click(force=True)
+
+                        await email_container.locator('span[class*="zp_xvo3G"]').wait_for(timeout=5000)
+                        email = await email_container.locator('span[class*="zp_xvo3G"]').inner_text()
+                        
 
         # Save data
                     results.append({
@@ -105,58 +119,13 @@ async def main():
                             "name": person_name,
                             "title": title,
                             "organization": org,
-                            "location": location
+                            "location": location,
+                            "email":email
                                     })
 
                     await asyncio.sleep(6)
 
-                    # Now drill down to find the anchor
-                    anchor = row.locator("a")
-                    if await anchor.count() > 0:
-                        await anchor.first.click(force=True)
-                        print("Clicked on profile link.")
-                        await asyncio.sleep(5)  # Wait to load profile
-                        email_container = page.locator(".zp-contact-email-envelope-container")
-                        email = ""
-                        #start if else
-                        if await email_container.count() > 0:
-                            # Email is already visible
-                            anchor = email_container.locator("a")
-                            if await anchor.count() > 0:
-                                email = (await anchor.first.text_content() or "").strip()
-                                print(f"✅ Email already visible: {email}")
-                            
-                        else:
-                            reveal_container = page.locator(".zp_me2Pq")
-                            if await reveal_container.count() > 0:
-                                button = reveal_container.locator("button").nth(1)  # 2nd child (0-based)
-                                if await button.count() > 0:
-                                    await button.click()
-                                    print("🔘 Clicked reveal email button.")
-                                    await asyncio.sleep(2)  # Wait for email to become visible
-
-                                    email_container = page.locator(".zp-contact-email-envelope-container")
-                                    if await email_container.count() > 0:
-                                        anchor = email_container.locator("a")
-                                        if await anchor.count() > 0:
-                                            email = (await anchor.first.text_content() or "").strip()
-                                            print(f"📩 Email after reveal: {email}")
-                                        else:
-                                            print("❌ Email anchor not found after clicking.")
-                                    else:
-                                        print("❌ Email container not found after clicking.")
-                                else:
-                                    print("❌ Reveal button not found inside .zp_me2Pq")
-                            else:
-                                print("❌ Reveal container (.zp_me2Pq) not found")
-
-
-                        #end if else
-
-                        await page.go_back()    # Return to search page
-                        await asyncio.sleep(2)
-                    else:
-                        print("Anchor not found inside the row.")
+                  
                 else:
                     print(f"No data found for {query}")
             except Exception as e:
