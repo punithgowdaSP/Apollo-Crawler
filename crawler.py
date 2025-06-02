@@ -108,7 +108,7 @@ async def main():
                     elif await email_container.locator('button:has(span.zp_gKxYk:has-text("Access email"))').is_visible(timeout=2000):
                         button = email_container.locator('button:has(span.zp_gKxYk:has-text("Access email"))')
                         await button.click(force=True)
-
+                        await asyncio.sleep(7)
                         await email_container.locator('span[class*="zp_xvo3G"]').wait_for(timeout=5000)
                         email = await email_container.locator('span[class*="zp_xvo3G"]').inner_text()
                         
@@ -132,6 +132,14 @@ async def main():
                 print(f"Error while checking results for {query}: {e}")
 
         print("All searches done. Press Ctrl+C to exit and close browser...")
+        output_filename = "apollo_results.csv"
+        keys = ["searched", "name", "title", "organization", "location", "email"]
+        with open(output_filename, "w", newline="", encoding="utf-8") as csvfile:
+            writer = csv.DictWriter(csvfile, fieldnames=keys)
+            writer.writeheader()
+            writer.writerows(results)
+        
+        print(f"\n✅ Results saved to {output_filename}\n")
         # At the end of main()
         print("\n✅ Final Results:\n")
         print(json.dumps(results, indent=2, ensure_ascii=False))
