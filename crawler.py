@@ -4,7 +4,20 @@ import os
 import json
 import random
 import csv 
+from datetime import datetime
+import platform
 
+
+if platform.system() == "Linux":
+    singleton_lock_path = "/home/punith/.config/playwright-profile/SingletonLock"
+elif platform.system() == "Darwin":  # macOS
+    singleton_lock_path = os.path.expanduser("~/Library/Application Support/playwright-profile/SingletonLock")
+else:
+    singleton_lock_path = None
+
+
+if singleton_lock_path and os.path.exists(singleton_lock_path):
+    os.remove(singleton_lock_path)
 
 people = []
 with open("people.csv", newline='', encoding='utf-8') as csvfile:
@@ -21,7 +34,13 @@ async def get_text_if_exists(locator):
 
 results = [] 
 
-USER_DATA_DIR = os.path.expanduser("~/.config/playwright-profile")
+if platform.system() == "Linux":
+    USER_DATA_DIR = os.path.expanduser("~/.config/playwright-profile")
+elif platform.system() == "Darwin":  # macOS
+    USER_DATA_DIR = os.path.expanduser("~/Library/Application Support/playwright-profile")
+else:
+    USER_DATA_DIR = None  # or some default/fallback path
+
 
 async def main():
     async with async_playwright() as p:
@@ -132,7 +151,14 @@ async def main():
                 print(f"Error while checking results for {query}: {e}")
 
         print("All searches done. Press Ctrl+C to exit and close browser...")
-        output_filename = "apollo_results.csv"
+        base_filename = f"apollo_results_{datetime.today().strftime('%Y-%m-%d')}"
+        output_filename = base_filename + ".csv"
+        counter = 1
+        while os.path.exists(output_filename):
+            output_filename = f"{base_filename}_{counter}.csv"
+            counter += 1
+        
+
         keys = ["searched", "name", "title", "organization", "location", "email"]
         with open(output_filename, "w", newline="", encoding="utf-8") as csvfile:
             writer = csv.DictWriter(csvfile, fieldnames=keys)
@@ -144,7 +170,8 @@ async def main():
         print("\n✅ Final Results:\n")
         print(json.dumps(results, indent=2, ensure_ascii=False))
 
-        await asyncio.Event().wait()
+        # await asyncio.Event().wait()
+        await context.close()
         
 
 asyncio.run(main())
